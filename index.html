@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>勇者管理终端 · Hero Management Terminal</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- 启动遮罩：注册剧情 -->
+  <div id="boot-screen" class="boot-screen">
+    <div class="boot-emblem">
+      <div class="emblem-sun">☀</div>
+      <div class="emblem-text">勇 者 管 理 局</div>
+      <div class="emblem-sub">HERO MANAGEMENT BUREAU · TERMINAL v1.0</div>
+    </div>
+    <div id="boot-content" class="boot-content"></div>
+  </div>
+
+  <!-- 主终端 -->
+  <div id="app" class="app hidden">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <span class="brand-sun">☀</span>
+        <span class="brand-name">勇者管理终端</span>
+        <span class="brand-badge">已认证勇者</span>
+      </div>
+      <div class="topbar-stats">
+        <div class="stat-chip"><span class="chip-ico">🪙</span><span id="top-gold">0</span><small>G</small></div>
+        <div class="stat-chip"><span class="chip-ico">🎖️</span><span id="top-rep">0</span><small>声望</small></div>
+        <div class="stat-chip"><span class="chip-ico">⚜️</span><span id="top-title">见习勇者</span></div>
+        <button id="btn-reset" class="btn-ghost" title="重置存档">重置</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <!-- 左侧导航（8 项） -->
+      <aside class="sidebar">
+        <div class="nav-section-title">终端导航</div>
+        <nav id="nav" class="nav">
+          <button class="nav-item active" data-view="profile"><span class="ni">📋</span>勇者档案</button>
+          <button class="nav-item" data-view="quests"><span class="ni">📜</span>委托任务<span id="nav-quest-dot" class="nav-dot hidden"></span></button>
+          <button class="nav-item" data-view="warehouse"><span class="ni">🎒</span>物资仓库</button>
+          <button class="nav-item" data-view="forge"><span class="ni">⚒️</span>锻造工坊</button>
+          <button class="nav-item" data-view="expedition"><span class="ni">🧭</span>远征派遣<span id="nav-exp-dot" class="nav-dot hidden"></span></button>
+          <button class="nav-item" data-view="bounty"><span class="ni">🏹</span>讨伐悬赏<span id="nav-bounty-dot" class="nav-dot hidden"></span></button>
+          <button class="nav-item" data-view="journals"><span class="ni">📖</span>手记图鉴</button>
+          <button class="nav-item" data-view="sect"><span class="ni">🏛️</span>秩序与家族</button>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="health-card">
+            <div class="hc-title">健康状态与等级</div>
+            <div class="hc-row"><span id="health-face">🙂</span><span id="health-text">状态良好</span></div>
+            <div class="bar"><div id="health-bar" class="bar-fill health"></div></div>
+            <div class="hc-level">等级 <b id="hero-level">Lv.1</b> <span class="hc-exp" id="hero-exp">EXP 0/100</span></div>
+            <div class="bar"><div id="exp-bar" class="bar-fill exp"></div></div>
+            <div id="health-warn" class="hc-warn hidden">⚠ 勇者需要休息</div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 中间主区 -->
+      <main class="main">
+        <div class="news-ticker">
+          <span class="news-label">📢 热点</span>
+          <span id="news-text" class="news-text"></span>
+        </div>
+        <div id="view" class="view"></div>
+        <div id="boards" class="boards"></div>
+      </main>
+
+      <!-- 右侧形象面板 -->
+      <aside class="rightpanel">
+        <div class="portrait-card">
+          <div class="pc-label">勇者形象 · <span id="pc-job">—</span></div>
+          <div id="portrait" class="portrait"></div>
+          <div id="pc-name" class="pc-name">—</div>
+          <div class="pc-tags">
+            <span id="pc-gender" class="tag">—</span>
+            <span id="pc-status" class="tag status">待命</span>
+            <span id="pc-sect" class="tag sect">无家族</span>
+          </div>
+          <div id="pc-state-tip" class="pc-state-tip">可接委托</div>
+        </div>
+        <div class="motto-card">
+          <div class="motto-line">「 勇敢的人开凿出自己的命运之路 」</div>
+          <div class="motto-sign">— 管理局专员</div>
+        </div>
+        <div class="log-card">
+          <div class="log-title">系统消息</div>
+          <div id="sys-log" class="log-list"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- 通用对话框 -->
+  <div id="dialogue" class="dialogue hidden">
+    <div class="dlg-backdrop"></div>
+    <div class="dlg-box">
+      <div class="dlg-speaker"><span class="dlg-avatar">🎙️</span><span id="dlg-speaker-name">管理局专员</span></div>
+      <div id="dlg-text" class="dlg-text"></div>
+      <div id="dlg-choices" class="dlg-choices"></div>
+    </div>
+  </div>
+
+  <!-- 转盘 -->
+  <div id="wheel-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-box wheel-box">
+      <div class="modal-title">🎡 命运之盘</div>
+      <div class="wheel-hint">转盘正在停下……</div>
+      <div id="wheel" class="wheel"><div class="wheel-inner" id="wheel-inner"></div><div class="wheel-pointer">▼</div></div>
+      <div id="wheel-result" class="wheel-result"></div>
+      <div class="modal-actions"><button id="wheel-ok" class="btn btn-primary" disabled>收取奖励</button></div>
+    </div>
+  </div>
+
+  <!-- 打铁判定 -->
+  <div id="forge-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-box forge-box">
+      <div class="modal-title">⚒️ 打铁判定</div>
+      <div class="forge-hint" id="forge-recipe">—</div>
+      <div class="forge-track" id="forge-track">
+        <div class="zone perfect"></div>
+        <div class="zone good-left"></div>
+        <div class="zone good-right"></div>
+        <div class="forge-needle" id="forge-needle"></div>
+      </div>
+      <div class="forge-scale"><span>0</span><span>30</span><span>45</span><span>55</span><span>70</span><span>100</span></div>
+      <div class="forge-info">第 <b id="forge-round">1</b> / 3 次判定 · 累计得分 <b id="forge-score">0</b></div>
+      <div class="modal-actions"><button id="forge-hit" class="btn btn-primary">敲 击</button></div>
+    </div>
+  </div>
+
+  <!-- 提示 -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="js/cfg.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/dialogue.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

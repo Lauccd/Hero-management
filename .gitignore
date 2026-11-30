@@ -1,0 +1,14 @@
+# 系统 / 编辑器
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# 测试与临时产物
+*.log
+_test*.html
+shot_*.png
+
+# 依赖（本项目零依赖，保留占位）
+node_modules/
