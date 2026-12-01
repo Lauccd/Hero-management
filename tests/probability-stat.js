@@ -9,7 +9,7 @@
  *
  * 用法：
  *   node tests/probability-stat.js
- *   node tests/probability-stat.js --samples=500000 --place=forest --mode=steady
+ *   node tests/probability-stat.js --samples=500000 --place=forest --mode=steady --alpha=0.01
  *
  * 原理：
  *   1. 使用 Node 的 vm 模块加载 js/cfg.js、js/store.js、js/game.js。
@@ -26,7 +26,7 @@
  *   近郊林地（forest）的转盘 6 格为：兽皮 / 草药 / 木材 / 金币 / 手记 / 声望，
  *   每一格的理论概率都是 1/6 ≈ 16.67%。本脚本默认使用该地点。
  *
- * 作者：待填写
+ * 作者：Lauccd
  */
 
 'use strict';
@@ -64,9 +64,17 @@ function parseArgs(argv) {
     } else if (key === 'mode') {
       opts.mode = value;
     } else if (key === 'alpha') {
-      opts.alpha = Number(value);
+      const a = Number(value);
+      if (![0.10, 0.05, 0.01].includes(a)) {
+        throw new Error('--alpha 仅支持 0.10、0.05 或 0.01');
+      }
+      opts.alpha = a;
     } else if (key === 'tolerance') {
-      opts.tolerance = Number(value);
+      const t = Number(value);
+      if (!Number.isFinite(t) || t < 0) {
+        throw new Error('--tolerance 必须是大于等于 0 的数字');
+      }
+      opts.tolerance = t;
     }
   }
   return opts;
@@ -109,19 +117,24 @@ function loadGame() {
 // 3. 统计工具
 // ---------------------------------------------------------------------------
 const CHI2_CRITICAL = {
-  1: 3.841,
-  2: 5.991,
-  3: 7.815,
-  4: 9.488,
-  5: 11.070,
-  6: 12.592,
-  7: 14.067,
-  8: 15.507,
-  9: 16.919,
-  10: 18.307,
-  11: 19.675,
-  12: 21.026
+  0.10: {
+    1: 2.706, 2: 4.605, 3: 6.251, 4: 7.779, 5: 9.236, 6: 10.645,
+    7: 12.017, 8: 13.362, 9: 14.684, 10: 15.987, 11: 17.275, 12: 18.549
+  },
+  0.05: {
+    1: 3.841, 2: 5.991, 3: 7.815, 4: 9.488, 5: 11.070, 6: 12.592,
+    7: 14.067, 8: 15.507, 9: 16.919, 10: 18.307, 11: 19.675, 12: 21.026
+  },
+  0.01: {
+    1: 6.635, 2: 9.210, 3: 11.345, 4: 13.277, 5: 15.086, 6: 16.812,
+    7: 18.475, 8: 20.090, 9: 21.666, 10: 23.209, 11: 24.725, 12: 26.217
+  }
 };
+
+function chi2Critical(df, alpha) {
+  const row = CHI2_CRITICAL[alpha] || CHI2_CRITICAL[0.05];
+  return row[df] || row[12];
+}
 
 function fmtPct(x) {
   return (x * 100).toFixed(2) + '%';
@@ -238,7 +251,7 @@ function main() {
     chi2 += Math.pow(row.obs - exp, 2) / exp;
   }
   const df = categoryRows.length - 1;
-  const critical = CHI2_CRITICAL[df] || CHI2_CRITICAL[12];
+  const critical = chi2Critical(df, opts.alpha);
   const chiPass = chi2 < critical;
 
   console.log('【大类汇总】');

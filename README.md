@@ -78,3 +78,20 @@ node tests/sim.js
 ```
 
 覆盖 78 项：注册初值、状态阈值、六章推进、打铁判定、远征解锁/转盘、翻牌配对、讨伐评级、家族/违规点、存档持久化，以及新增的远征路线、途中事件、讨伐战术与成就判定。
+
+## 测试产出
+
+- `test/test-case.md`：功能、边界、兼容性、回归测试用例
+- `tests/sim.js`：固定结果回归校验脚本，保证流程可复现
+- `tests/probability-stat.js`：转盘概率校验脚本，采用蒙特卡洛采样 + 卡方检验，批量验证随机掉落分布是否符合设计预期
+- `test/bug-list.md`：本次测试发现的缺陷清单
+- `test/test-report.md`：测试执行情况、覆盖范围、风险与结论
+
+运行示例：
+
+```bash
+node tests/sim.js
+node tests/probability-stat.js
+node tests/probability-stat.js --samples=1000000
+node tests/probability-stat.js --samples=200000 --alpha=0.01
+```
