@@ -159,6 +159,20 @@ const v2 = Game.addViolation('远征中途取消');
 const v3 = Game.addViolation('悬赏结算违约');
 assert(v3 === 3 && s.bounty.violation === 3, '违规点累计 3 点');
 
+section('[11b] 通缉惩罚（3.8.4 回归）');
+s.achievements.unlocked = CFG.ACHIEVEMENTS.map(a => a.id);
+s.hero.level = 7; s.hero.health = 100; s.hero.gold = 5000; s.hero.rep = 0;
+const goldBeforePenalty = s.hero.gold;
+const repBeforePenalty = s.hero.rep;
+const bw = Game.bountyById('b_wolf');
+const tb = Game.bountyTactic('balanced');
+assert(Game.startBounty('b_wolf', 'balanced').ok, '通缉状态下仍可派出讨伐');
+s.bounty.endAt = Date.now() - 1;
+const rbPenalty = Game.returnBounty();
+assert(rbPenalty && rbPenalty.grade !== 'C', '通缉状态下讨伐可正常结算');
+assert(s.hero.gold - goldBeforePenalty === Math.floor(bw.reward.gold * tb.gold * 0.8), '通缉状态讨伐金币按 -20% 结算');
+assert(s.hero.rep - repBeforePenalty === Math.floor(bw.reward.rep * tb.rep * 0.8) + (tb.bonusRep || 0), '通缉状态讨伐声望按 -20% 结算');
+
 section('[12] 存档持久化（6.3）');
 Store.save();
 assert(localStorage.getItem(Store.SAVE_KEY) != null, '存档已写入');

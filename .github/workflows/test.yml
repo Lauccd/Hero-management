@@ -1,0 +1,23 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: 规则回归测试
+        run: node tests/sim.js
+
+      - name: 转盘概率校验（低采样、固定种子）
+        run: node tests/probability-stat.js --samples=20000 --seed=20261201

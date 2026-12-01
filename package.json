@@ -1,0 +1,14 @@
+{
+  "name": "hero-management-terminal",
+  "version": "1.1.0",
+  "private": true,
+  "description": "勇者管理终端网页游戏 Demo 及测试套件",
+  "scripts": {
+    "test": "node tests/sim.js && node tests/probability-stat.js --samples=20000 --seed=20261201",
+    "test:regression": "node tests/sim.js",
+    "test:probability": "node tests/probability-stat.js --samples=20000 --seed=20261201"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

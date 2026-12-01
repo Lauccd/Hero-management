@@ -10,6 +10,7 @@
  * 用法：
  *   node tests/probability-stat.js
  *   node tests/probability-stat.js --samples=500000 --place=forest --mode=steady --alpha=0.01
+ *   node tests/probability-stat.js --samples=200000 --seed=20261201
  *
  * 原理：
  *   1. 使用 Node 的 vm 模块加载 js/cfg.js、js/store.js、js/game.js。
@@ -43,7 +44,8 @@ const DEFAULTS = {
   place: 'forest',
   mode: 'steady',
   alpha: 0.05,
-  tolerance: 0.005
+  tolerance: 0.005,
+  seed: null
 };
 
 function parseArgs(argv) {
@@ -75,15 +77,40 @@ function parseArgs(argv) {
         throw new Error('--tolerance 必须是大于等于 0 的数字');
       }
       opts.tolerance = t;
+    } else if (key === 'seed') {
+      if (!/^\d+$/.test(value)) {
+        throw new Error('--seed 必须是大于等于 0 的整数，例如 --seed=20261201');
+      }
+      opts.seed = Number(value);
     }
   }
   return opts;
 }
 
 // ---------------------------------------------------------------------------
-// 2. 加载真实的游戏脚本（与 tests/sim.js 采用相同的沙箱方式）
+// 2. 可复现随机源：--seed 提供整数时注入确定性 PRNG，复跑结果完全一致
 // ---------------------------------------------------------------------------
-function loadGame() {
+function seededRandom(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function mathWithSeed(seed) {
+  if (seed === null) return Math;
+  const seeded = Object.create(Math);
+  seeded.random = seededRandom(seed);
+  return seeded;
+}
+
+// ---------------------------------------------------------------------------
+// 3. 加载真实的游戏脚本（与 tests/sim.js 采用相同的沙箱方式）
+// ---------------------------------------------------------------------------
+function loadGame(opts) {
   const memoryStore = {};
   const fakeLocalStorage = {
     getItem: (k) => (k in memoryStore ? memoryStore[k] : null),
@@ -99,7 +126,7 @@ function loadGame() {
     clearInterval: () => {},
     setTimeout: () => 0,
     Date,
-    Math,
+    Math: mathWithSeed(opts.seed),
     JSON
   };
   sandbox.window.window = sandbox.window;
@@ -114,7 +141,7 @@ function loadGame() {
 }
 
 // ---------------------------------------------------------------------------
-// 3. 统计工具
+// 4. 统计工具
 // ---------------------------------------------------------------------------
 const CHI2_CRITICAL = {
   0.10: {
@@ -145,11 +172,11 @@ function fmtNum(n) {
 }
 
 // ---------------------------------------------------------------------------
-// 4. 主流程
+// 5. 主流程
 // ---------------------------------------------------------------------------
 function main() {
   const opts = parseArgs(process.argv);
-  const { CFG, Store, Game } = loadGame();
+  const { CFG, Store, Game } = loadGame(opts);
 
   // 初始化一个干净的存档状态，避免本机旧存档或加成影响基础概率。
   const state = Store.get();
@@ -213,10 +240,13 @@ function main() {
   console.log('  派遣路线      : ' + mode.name + '（' + mode.id + '）');
   console.log('  采样次数      : ' + fmtNum(opts.samples));
   console.log('  随机来源      : Math.random()（调用真实 Game.rollExpedition）');
+  if (opts.seed !== null) {
+    console.log('  随机种子      : ' + opts.seed + '（--seed 可复现本次采样）');
+  }
   console.log('==========================================================');
   console.log('');
 
-  console.log('【奖励明细分布】');
+  console.log('【奖励项分布 · 容差检查】');
   console.log('奖励项          实测次数      实测频率      理论概率      理论次数      偏差(百分点)  判断');
   console.log('--------------  -------------  ------------  ------------  -------------  ------------  ------');
 
@@ -238,25 +268,26 @@ function main() {
   }
   console.log('');
 
-  // 卡方检验：用大类 4 格（材料 / 金币 / 手记 / 声望）计算，避免材料内部细分影响自由度。
+  // 奖励项级卡方检验：以六个最终奖励（近郊林地）或各地点实际奖励项为单元格，
+  // 与上面的容差检查分开：容差看“偏了几个百分点”，卡方看“整体是否显著偏离”。
+  let chi2 = 0;
+  for (const row of rows) {
+    const exp = row.expectedP * opts.samples;
+    chi2 += Math.pow(row.obs - exp, 2) / exp;
+  }
+  const df = rows.length - 1;
+  const critical = chi2Critical(df, opts.alpha);
+  const chiPass = chi2 < critical;
+
+  console.log('【大类汇总（仅展示，不做假设检验）】');
+  console.log('类别            实测次数      理论概率      理论次数');
+  console.log('--------------  -------------  ------------  -------------');
   const categoryRows = [
-    { label: '材料（3 格）', obs: slotCounts.material, expectedP: 3 / 6 },
+    { label: '材料（' + (place.mainMats.length || 1) + ' 格）', obs: slotCounts.material, expectedP: place.mainMats.length / 6 },
     { label: '金币', obs: slotCounts.gold, expectedP: 1 / 6 },
     { label: '手记', obs: slotCounts.journal, expectedP: 1 / 6 },
     { label: '声望', obs: slotCounts.rep, expectedP: 1 / 6 }
   ];
-  let chi2 = 0;
-  for (const row of categoryRows) {
-    const exp = row.expectedP * opts.samples;
-    chi2 += Math.pow(row.obs - exp, 2) / exp;
-  }
-  const df = categoryRows.length - 1;
-  const critical = chi2Critical(df, opts.alpha);
-  const chiPass = chi2 < critical;
-
-  console.log('【大类汇总】');
-  console.log('类别            实测次数      理论概率      理论次数');
-  console.log('--------------  -------------  ------------  -------------');
   for (const row of categoryRows) {
     const label = (row.label + '              ').slice(0, 14);
     const num = String(row.obs).padStart(13, ' ');
@@ -266,7 +297,16 @@ function main() {
   }
   console.log('');
 
-  console.log('【卡方检验】');
+  console.log('【卡方检验（奖励项级，df=' + df + '）】');
+  console.log('奖励项          实测次数      理论次数      卡方贡献');
+  console.log('--------------  -------------  -------------  ------------');
+  for (const row of rows) {
+    const exp = row.expectedP * opts.samples;
+    const cell = Math.pow(row.obs - exp, 2) / exp;
+    const label = (row.label + '              ').slice(0, 14);
+    console.log(label + ' ' + String(row.obs).padStart(13, ' ') + ' ' + Math.round(exp).toString().padStart(11, ' ') + ' ' + cell.toFixed(3).padStart(10, ' '));
+  }
+  console.log('');
   console.log('  χ² 统计量   : ' + chi2.toFixed(3));
   console.log('  自由度 df   : ' + df);
   console.log('  显著性水平 : α = ' + opts.alpha);
@@ -288,9 +328,9 @@ function main() {
 
   console.log('【结论】');
   if (passAll && chiPass) {
-    console.log('  本次 ' + fmtNum(opts.samples) + ' 次采样中，转盘六格分布与理论等权重一致。');
+    console.log('  本次 ' + fmtNum(opts.samples) + ' 次采样中，各奖励项均落在容差范围内，且奖励项级卡方检验无显著差异。');
   } else {
-    console.log('  实测分布偏离理论值，建议检查 rollExpedition() 的分段判断与 Math.random() 使用。');
+    console.log('  实测分布超出容差范围或未通过奖励项级卡方检验，建议检查 rollExpedition() 的分段判断与 Math.random() 使用。');
   }
   console.log('  采样误差说明：样本越多越稳定，可尝试 --samples=1000000 复跑。');
   console.log('==========================================================');

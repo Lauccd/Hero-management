@@ -188,7 +188,7 @@
     const r = q.rewards || {};
     const penalty = (s.bounty.violation || 0) >= 3 ? 0.8 : 1;
     if (r.gold) s.hero.gold += Math.floor(r.gold * penalty);
-    if (r.rep) s.hero.rep += r.rep;
+    if (r.rep) s.hero.rep += Math.floor(r.rep * penalty);
     if (r.title) s.hero.title = r.title;
     if (r.item) {
       if (r.item.recipe) {
@@ -646,7 +646,7 @@
     const grade = gradeOf(value, b.threshold);
     const penalty = (s.bounty.violation || 0) >= 3 ? 0.8 : 1;
     const gold = Math.floor(b.reward.gold * t.gold * penalty);
-    let rep = Math.floor(b.reward.rep * t.rep) + (t.bonusRep || 0);
+    let rep = Math.floor(b.reward.rep * t.rep * penalty) + (t.bonusRep || 0);
     if (s.clan.id) {
       const lv = clanLevel(s.clan.contribution || 0);
       rep = Math.floor(rep * (1 + (lv.bountyRep || 0)));
